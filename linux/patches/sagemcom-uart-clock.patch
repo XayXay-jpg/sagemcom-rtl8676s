@@ -1,0 +1,69 @@
+--- a/arch/rlx/bsp/serial.c
++++ b/arch/rlx/bsp/serial.c
+@@ -17,6 +17,7 @@
+ #include <linux/string.h>
+ #include <asm/serial.h>
+ #include "bspchip.h"
++#include "sagemcom-uart-clock.h"
+ #include "netlog.h"
+ 
+ 
+@@ -66,8 +67,8 @@
+    REG8(_UART_LCR) |= BSP_DLAB;
+ 
+    /* Set Divisor */
+-   REG8(_UART_DLL) = (BSP_SYSCLK / (BSP_BAUDRATE * 16) - 1) & 0x00FF;
+-   REG8(_UART_DLM) = ((BSP_SYSCLK / (BSP_BAUDRATE * 16) - 1) & 0xFF00) >> 8;
++   REG8(_UART_DLL) = (bsp_uart_clock_hz() / (BSP_BAUDRATE * 16) - 1) & 0x00FF;
++   REG8(_UART_DLM) = ((bsp_uart_clock_hz() / (BSP_BAUDRATE * 16) - 1) & 0xFF00) >> 8;
+ 
+    /* Disable Divisor Latch */
+    REG8(_UART_LCR) &= (~BSP_DLAB);
+@@ -86,11 +87,11 @@
+     s.iotype = UPIO_MEM;
+     s.regshift = 2;
+ 
+-    s.uartclk = BSP_SYSCLK - BSP_BAUDRATE * 24; 
++    s.uartclk = bsp_uart_clock_hz() - BSP_BAUDRATE * 24; 
+     s.fifosize = 1;
+     s.flags = UPF_SKIP_TEST /*| UPF_LOW_LATENCY*/ | UPF_SPD_CUST;
+     s.membase = (unsigned char *)_UART_BASE;
+-    s.custom_divisor = BSP_SYSCLK / (BSP_BAUDRATE * 16) - 1;
++    s.custom_divisor = bsp_uart_clock_hz() / (BSP_BAUDRATE * 16) - 1;
+ 
+     if (early_serial_setup(&s) != 0) {
+         panic("RTL8672: bsp_serial_init failed!");
+--- a/arch/rlx/bsp/Kconfig
++++ b/arch/rlx/bsp/Kconfig
+@@ -272,3 +272,13 @@
+         bool "Memory size limitation"
+         default n
+ endmenu
++
++config SAGEMCOM_F2304ER_UART_25MHZ
++    bool "Experimental Sagemcom F@st 2304 ER UART clock"
++    depends on RTL8676 && RLE0412 && USE_UART1
++    default n
++    help
++      Opt in only after checking this board's UART clock. Match the
++      VERIWAVE 25 MHz reference / 2 arithmetic for the UART only.
++      This does not validate or change timer/SPI/CPU clocks.
++      Leave disabled on every other RTL8676 board.
+--- /dev/null
++++ b/arch/rlx/bsp/sagemcom-uart-clock.h
+@@ -0,0 +1,15 @@
++/* Experimental opt-in Sagemcom F@st 2304 ER UART clock profile.
++ * Derived from VERIWAVE instructions, pending physical oscillator validation.
++ * Timer/SPI clocks intentionally remain independent and require measurement.
++ */
++#ifndef _SAGEMCOM_UART_CLOCK_H
++#define _SAGEMCOM_UART_CLOCK_H
++static inline unsigned int bsp_uart_clock_hz(void)
++{
++#ifdef CONFIG_SAGEMCOM_F2304ER_UART_25MHZ
++    return (((REG32(BSP_SCCR) & 0x1f00u) >> 8) + 2u) * 12500000u;
++#else
++    return BSP_SYSCLK;
++#endif
++}
++#endif

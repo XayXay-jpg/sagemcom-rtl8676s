@@ -1,0 +1,93 @@
+diff -ruN a/arch/rlx/include/led.h b/arch/rlx/include/led.h
+--- a/arch/rlx/include/led.h
++++ b/arch/rlx/include/led.h
+@@ -0,0 +1,25 @@
++/* Sagemcom F@st 2304 ER: stand-in for the board vendor's (TBS) LED API.
++ * Realtek drivers include <led.h> and call it to blink front-panel LEDs;
++ * the TBS LED driver is not part of the SDK, so these calls do nothing.
++ */
++#ifndef _SAGEMCOM_TBS_LED_STUB_H
++#define _SAGEMCOM_TBS_LED_STUB_H
++
++enum tbs_led_name {
++	led_power_red, led_lan_green, led_internet_green, led_dsl,
++	led_wlan, led_usb_green, led_usb_red
++};
++enum tbs_led_trigger {
++	led_off_trig, led_on_trig, led_blinking_trig,
++	led_flash_2hz_trig, led_flash_4hz_trig
++};
++
++static inline void tbs_led_data_blinking(int led) { (void)led; }
++static inline void tbs_led_system_fault_blinking(int led) { (void)led; }
++static inline void tbs_led_trigger_set(int led, int trigger)
++{
++	(void)led;
++	(void)trigger;
++}
++
++#endif
+diff -ruN a/drivers/net/rtl819x/rtl_nic.c b/drivers/net/rtl819x/rtl_nic.c
+--- a/drivers/net/rtl819x/rtl_nic.c
++++ b/drivers/net/rtl819x/rtl_nic.c
+@@ -4000,7 +4000,13 @@
+ 		#else
+ 			//if (rtl_isWanDev(cp)!=TRUE)
+ 			//{
++#ifdef CONFIG_RTL_HW_PURE_SWITCH
++				/* Sagemcom: without the L2 driver the ASIC lookup drops
++				 * unicast sent by the CPU; send it to the LAN ports. */
++				rtl_direct_txInfo(cp->portmask,txInfo);
++#else
+ 				rtl_hwLookup_txInfo(txInfo);
++#endif
+ 			//}
+ 			
+ 		#endif
+diff -ruN a/drivers/net/rtl819x/sagemcom-swcore-stubs.c b/drivers/net/rtl819x/sagemcom-swcore-stubs.c
+--- a/drivers/net/rtl819x/sagemcom-swcore-stubs.c
++++ b/drivers/net/rtl819x/sagemcom-swcore-stubs.c
+@@ -0,0 +1,28 @@
++/* Sagemcom F@st 2304 ER: link stubs for vendor code this board lacks.
++ * eth_ctl lives in ethctl_implement.c, which needs the vendor userspace
++ * autoconf.h and is not built. RL6000_* drive an external RTL8367B switch
++ * on port 0; rtl865x_initAsicL2 calls them only if one was probed.
++ */
++#include <linux/kernel.h>
++
++struct eth_arg;
++
++void eth_ctl(struct eth_arg *arg)
++{
++	(void)arg;
++}
++
++int RL6000_vlan_set(void)
++{
++	printk(KERN_WARNING "swcore: external RTL8367B is not supported\n");
++	return -1;
++}
++
++void RL6000_RGMII(void)
++{
++}
++
++void RL6000_cpu_tag(int enable)
++{
++	(void)enable;
++}
+diff -ruN a/net/core/skbuff.c b/net/core/skbuff.c
+--- a/net/core/skbuff.c
++++ b/net/core/skbuff.c
+@@ -36,6 +36,11 @@
+  *	The functions in this file will not compile correctly with gcc 2.4.x
+  */
+ 
++#ifndef CONFIG_RTL867X_PREALLOCATE_SKB_SIZE
++/* Sagemcom: net/Kconfig defines it only under NETFILTER; same default. */
++#define CONFIG_RTL867X_PREALLOCATE_SKB_SIZE 0xe80
++#endif
++
+ #include <linux/module.h>
+ #include <linux/types.h>
+ #include <linux/kernel.h>

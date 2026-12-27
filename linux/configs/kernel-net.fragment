@@ -1,0 +1,30 @@
+CONFIG_NET=y
+CONFIG_PACKET=y
+CONFIG_UNIX=y
+CONFIG_INET=y
+# CONFIG_IPV6 is not set
+# CONFIG_NETFILTER is not set
+# CONFIG_RTL_IPTABLES_FAST_PATH is not set
+CONFIG_RTL867X_IPV4_ACC_NONE=y
+# CONFIG_RTL867X_IPTABLES_FAST_PATH is not set
+# CONFIG_RTL_FAST_BRIDGE is not set
+# CONFIG_ATM is not set
+# CONFIG_BRIDGE is not set
+# CONFIG_VLAN_8021Q is not set
+# CONFIG_WIRELESS is not set
+# CONFIG_WLAN_80211 is not set
+CONFIG_NETDEVICES=y
+# Realtek code uses the pre-net_device_ops fields (dev->get_stats etc.).
+CONFIG_COMPAT_NET_DEV_OPS=y
+CONFIG_NET_ETHERNET=y
+CONFIG_MII=y
+# CONFIG_RTL8676NIC is not set
+# Integrated RLE0412 switch core (stock OSK: rle0412_switchcore_probe).
+CONFIG_RTL_8676HWNAT=y
+CONFIG_RTL_819X_SWCORE=y
+CONFIG_RTL_HW_PURE_SWITCH=y
+# CONFIG_RTK_VLAN_SUPPORT is not set
+# CONFIG_HARDWARE_NAT_DEBUG is not set
+# CONFIG_RTL_PROC_DEBUG is not set
+# CONFIG_RTL865X_ROMEPERF is not set
+# CONFIG_RTL_ETH_PRIV_SKB is not set

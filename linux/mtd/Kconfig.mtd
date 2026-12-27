@@ -1,0 +1,40 @@
+# Minimal MTD menu for the F@st 2304 ER own firmware. Replaces the vendor
+# drivers/mtd/Kconfig during integrate-flash.py.
+menuconfig MTD
+	bool "Memory Technology Device (MTD) support"
+
+if MTD
+
+config MTD_PARTITIONS
+	bool "MTD partitioning support"
+	default y
+
+config MTD_CMDLINE_PARTS
+	bool "Command line partition table parsing"
+	depends on MTD_PARTITIONS
+	default y
+
+config MTD_CHAR
+	bool "Direct char device access to MTD devices"
+	default y
+
+config MTD_BLKDEVS
+	bool "Common interface to block layer for MTD 'translation layers'"
+	default y
+
+config MTD_BLOCK
+	bool "Caching block device access to MTD devices"
+	select MTD_BLKDEVS
+	default y
+
+config MTD_RTL8676_SF
+	bool "RTL8676 SPI flash driver (F@st 2304 ER)"
+	depends on MTD_PARTITIONS
+	default y
+	help
+	  Own MTD driver for the RTL8676 SPI flash controller, written from
+	  the vendor-object analysis. Reads the whole chip; erases 4 KiB and
+	  64 KiB; programs any length. The boot and config regions are
+	  read-only by default (unlock_boot/unlock_config module params).
+
+endif # MTD

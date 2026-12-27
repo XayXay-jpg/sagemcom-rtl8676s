@@ -1,0 +1,24 @@
+# MTD + own SPI flash driver + JFFS2 for /data (F@st 2304 ER).
+# Overlaid onto the minimal config by noabsr-build.sh when FLASH=1.
+CONFIG_MTD=y
+CONFIG_MTD_PARTITIONS=y
+CONFIG_MTD_CMDLINE_PARTS=y
+CONFIG_MTD_CHAR=y
+CONFIG_MTD_BLKDEVS=y
+CONFIG_MTD_BLOCK=y
+CONFIG_MTD_RTL8676_SF=y
+# JFFS2 on the data partition; files persist and appear immediately.
+CONFIG_JFFS2_FS=y
+CONFIG_JFFS2_FS_WRITEBUFFER=y
+# CONFIG_JFFS2_SUMMARY is not set
+# CONFIG_JFFS2_FS_XATTR is not set
+CONFIG_JFFS2_ZLIB=y
+CONFIG_JFFS2_RTIME=y
+# CONFIG_JFFS2_LZO is not set
+CONFIG_JFFS2_COMPRESSION_OPTIONS=y
+CONFIG_JFFS2_CMODE_PRIORITY=y
+CONFIG_ZLIB_INFLATE=y
+CONFIG_ZLIB_DEFLATE=y
+CONFIG_CRC32=y
+# Reserve 4 partitions; boot and config are read-only (also enforced in-driver).
+CONFIG_CMDLINE="console=ttyS0,115200 mem=16M rdinit=/init mtdparts=rtl8676-sf:64k(boot)ro,1984k(firmware),1984k(data),64k(config)ro"

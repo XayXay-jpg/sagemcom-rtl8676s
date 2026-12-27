@@ -1,0 +1,102 @@
+; Generated for one local build. Read the UART instructions before use.
+BOOT = '@DIR@\rawboot-bootstrap.txt'
+include '@DIR@\teraterm-params.ttl'
+PROMPT = '<RTL867X>'
+
+filestat KERNEL ksize
+if result <> 0 goto nofile
+if ksize <> KERNEL_SIZE goto badsize
+
+yesnobox 'Router at <RTL867X>, Ethernet unplugged, New-line Transmit = CR?' 'RAMRX2'
+if result <> 1 end
+
+gettime stamp '%Y%m%d-%H%M%S'
+sprintf2 logname '@DIR@\ramboot-%s.log' stamp
+logopen logname 0 0
+
+timeout = 3
+flushrecv
+send 13
+wait PROMPT
+if result = 0 goto noprompt
+
+fileopen fh BOOT 0 1
+if fh = -1 goto nofile
+count = 0
+:nextw
+filereadln fh line
+if result <> 0 goto wdone
+strtrim line #13#10
+strlen line
+if result = 0 goto nextw
+if result <> 23 goto badline
+strcopy line 1 9 head
+strcompare head 'w 0x80280'
+if result <> 0 goto badline
+flushrecv
+send line
+wait line
+if result = 0 goto badecho
+send 13
+wait PROMPT
+if result = 0 goto noprompt
+count = count + 1
+goto nextw
+:wdone
+fileclose fh
+if count <> W_COMMANDS goto badcount
+
+flushrecv
+send RUN
+wait RUN
+if result = 0 goto badecho
+timeout = 30
+send 13
+wait READY 'RAMRX2 RESULT'
+if result <> 1 goto noready
+
+send $16
+xmodemsend KERNEL 1
+
+timeout = 60
+wait 'RAMRX2 BOOT' 'Linux version' 'RAMRX2 RESULT'
+if result = 3 goto rxfail
+if result = 0 goto unknown
+messagebox 'Kernel sent and started. Watch the Linux log in the terminal.' 'RAMRX2'
+end
+
+:nofile
+messagebox 'kernel.img or rawboot-bootstrap.txt not found. Nothing was sent.' 'RAMRX2'
+end
+:badsize
+messagebox 'kernel.img size differs from the receiver build. Nothing was sent.' 'RAMRX2'
+end
+:noprompt
+logclose
+messagebox 'No <RTL867X> prompt. Stopped. Power-cycle the router.' 'RAMRX2'
+end
+:badline
+fileclose fh
+logclose
+messagebox 'Unexpected line in rawboot-bootstrap.txt. Stopped before sending it.' 'RAMRX2'
+end
+:badecho
+logclose
+messagebox 'Echo mismatch: line NOT executed (no CR sent). Power-cycle the router.' 'RAMRX2'
+end
+:badcount
+logclose
+messagebox 'Wrong number of w commands. Stopped before run. Power-cycle the router.' 'RAMRX2'
+end
+:noready
+logclose
+messagebox 'No exact RAMRX2 READY line. Do not type anything; power-cycle the router.' 'RAMRX2'
+end
+:rxfail
+logclose
+messagebox 'Receiver reported RAMRX2 RESULT <code> (see terminal). Power-cycle the router.' 'RAMRX2'
+end
+:unknown
+logclose
+messagebox 'No BOOT/RESULT seen. Check the terminal; if silent, power-cycle the router.' 'RAMRX2'
+end

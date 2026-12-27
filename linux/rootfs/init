@@ -1,0 +1,11 @@
+#!/bin/sh
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t tmpfs -o mode=1777 tmpfs /tmp
+mkdir -p /dev/pts
+mount -t devpts devpts /dev/pts
+echo 'Sagemcom Minimal Linux starting...'
+/usr/bin/hello
+if [ -x /etc/autorun.sh ]; then /etc/autorun.sh; fi
+exec /sbin/init

@@ -1,0 +1,5 @@
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+export TERM=vt102
+# Current directory in the prompt, e.g. "/tmp/t # ".
+export PS1='\w # '
+alias ll='ls -l'

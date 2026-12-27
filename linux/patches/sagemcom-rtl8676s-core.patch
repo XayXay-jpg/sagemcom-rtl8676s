@@ -1,0 +1,61 @@
+--- a/arch/rlx/bsp/prom.c
++++ b/arch/rlx/bsp/prom.c
+@@ -104,7 +104,16 @@ static void chip_detect(void){
+ 			SFDR = 0xB800120C;
+ 			break;
+ 		default:
+-			printk("unknown chip!!!");
++#ifdef CONFIG_SAGEMCOM_F2304ER_UART_25MHZ
++			/* F@st 2304 ER (RTL8676S): ID is neither 0412 nor 6239 and the
++			 * reference is 25 MHz, so lx clock = 25 * (N+2) / 2 (as the loader). */
++			BSP_MHZ=(((((REG32(BSP_SCCR) & 0x01F00)>>8)+2)*25)+1)/2;
++			SFCR = 0xB8001200;
++			SFCSR = 0xB8001208;
++			SFDR = 0xB800120C;
++#endif
++			printk("unknown chip %04x ver %04x SCCR %08x, lx %u MHz\n",
++			       chip_id, chip_ver, REG32(BSP_SCCR), BSP_MHZ);
+ 			break;
+ 	}
+ 	BSP_SYSCLK = BSP_MHZ*1000*1000;
+--- a/arch/rlx/kernel/traps.c
++++ b/arch/rlx/kernel/traps.c
+@@ -433,6 +433,26 @@ static int simulate_sync(struct pt_regs *regs, unsigned int opcode)
+ }
+ #endif
+ 
++#ifdef CONFIG_SAGEMCOM_F2304ER_UART_25MHZ
++/*
++ * The RTL8676S core of the F@st 2304 ER raises RI on the RLX "absr rd, rt"
++ * that RSDK -march=5281 code (uClibc, libgcc) contains. Emulate it for user
++ * space; the kernel itself is built without absr.
++ */
++static int simulate_absr(struct pt_regs *regs, unsigned int opcode)
++{
++	unsigned int rt = (opcode >> 16) & 31, rd = (opcode >> 11) & 31;
++	long value;
++
++	if ((opcode & 0xffe007ff) != 0x7c00000f)
++		return -1;
++	value = (long)regs->regs[rt];
++	if (rd)
++		regs->regs[rd] = value < 0 ? -value : value;
++	return 0;
++}
++#endif
++
+ asmlinkage void do_ov(struct pt_regs *regs)
+ {
+ 	siginfo_t info;
+@@ -538,6 +558,11 @@ asmlinkage void do_ri(struct pt_regs *regs)
+ 		status = simulate_sync(regs, opcode);
+ #endif
+ 
++#ifdef CONFIG_SAGEMCOM_F2304ER_UART_25MHZ
++	if (status < 0)
++		status = simulate_absr(regs, opcode);
++#endif
++
+ 	if (status < 0)
+ 		status = SIGILL;
+ 
