@@ -35,6 +35,26 @@ esac
 ifconfig eth0
 
 killall dropbear 2>/dev/null
+# A keyless image accepts one locally provisioned public key on trusted JFFS2.
+if [ ! -s /root/.ssh/authorized_keys ] && [ -f /data/fw7-owner.pub ]; then
+    umask 077
+    valid=no
+    {
+        if read -r kind key extra && [ "$kind" = ssh-ed25519 ] &&
+           [ -z "$extra" ] && [ "${#key}" = 68 ] &&
+           ! read -r rest && [ -z "$rest" ]; then
+            case "$key" in
+                *[!A-Za-z0-9+/]*) ;;
+                AAAAC3NzaC1lZDI1NTE5AAAAI*) valid=yes ;;
+            esac
+        fi
+    } < /data/fw7-owner.pub
+    if [ "$valid" = yes ]; then
+        echo "ssh-ed25519 $key" > /root/.ssh/owner.tmp &&
+            chmod 600 /root/.ssh/owner.tmp &&
+            mv /root/.ssh/owner.tmp /root/.ssh/authorized_keys
+    fi
+fi
 # SSH: only keys from /root/.ssh/authorized_keys; host keys made on demand
 # (-R) in RAM, so they change after every reboot until flash storage exists.
 if [ -x /usr/sbin/dropbear ] && [ -s /root/.ssh/authorized_keys ]; then

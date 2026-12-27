@@ -2,9 +2,48 @@
 
 Turn a F@st 2304 ER into a small, always-on Linux computer. The kernel and root filesystem boot directly from SPI NOR. Ethernet, key-only SSH and a writable JFFS2 partition let you run your own programs without rebuilding the image for each change.
 
-**Status** · The FW7 base boots autonomously on one physical board. This public source edition builds with your own SSH public key, disables the Telnet server, stops Ethernet setup if no valid MAC is available and fixes the update confirmation prompt. It has been built and checked offline. It has **not** been flashed or booted on a physical board in this configuration.
+**Status** · The FW7 base boots autonomously on one physical board. The public edition supports a keyless image or your own SSH public key. It disables the Telnet server, stops Ethernet setup if no valid MAC is available and fixes the update confirmation prompt. It has been built and checked offline. It has **not** been flashed or booted on a physical board in this configuration.
 
-[Hardware](#hardware) · [Build](#build) · [First installation](#first-installation) · [Update](#update) · [Recovery](#recovery) · [Tests](#tests)
+[Download](#download) · [Hardware](#hardware) · [Build](#build) · [First installation](#first-installation) · [Update](#update) · [Recovery](#recovery) · [Tests](#tests)
+
+## Download
+
+[FW7 RC1 · GitHub Releases](https://github.com/XayXay-jpg/sagemcom-rtl8676s/releases/tag/fw7-rc1) includes the following downloads. **No compilation is needed.** This is a hardware-untested prerelease for the exact board below.
+
+| File | When to use it |
+| --- | --- |
+| `fw-app.bin` | Install from an existing compatible Linux system with `fw-update` or from the RAM session described below. Never send this file to a stock updater. |
+| `fw7-rc1-ramboot.zip` | First installation or recovery via Windows, Tera Term and UART. Extract so the macro is at `C:\FW7\ramboot.ttl`. |
+| `SHA256SUMS` | Check each download before use. On Windows run `Get-FileHash .\fw-app.bin -Algorithm SHA256`. |
+| `fw7-rc1-sources.tar.gz` | Component sources, licenses, configuration and project build scripts. |
+
+RC1 application image: **1,376,931 bytes**. SHA-256 `5281ed2d49e030ffd6ad7193893b25a089a2034e5756bbc6f160c4f3311e89c7`. For the on-device transfer check only, use MD5 `0bff942cfadcdd2fdc95e40b7c07025f`.
+
+### Set up SSH without a rebuild
+
+The release contains no owner or host keys. SSH stays off without an owner key. Verify any existing persistent data **before** booting. The firmware trusts an existing `/data/fw7-owner.pub`, host keys and startup scripts. Do not boot with an untrusted data partition.
+
+1. Prepare an Ed25519 key pair on your own workstation. Keep the private key there. Copy only the first two fields of the public line, beginning with `ssh-ed25519`, with no trailing comment.
+2. On the UART console of a fresh RAM session, after network initialization, run the commands below. Paste that one public line when `read` waits, then press Enter. This gives temporary access without formatting or writing the data partition.
+
+   ```sh
+   umask 077
+   read -r owner
+   echo "$owner" > /root/.ssh/authorized_keys
+   chmod 600 /root/.ssh/authorized_keys
+   dropbear -R -s
+   ```
+
+3. Test key-only SSH from your isolated LAN before proceeding. Check the console if DHCP has not completed. If the device already has a trusted JFFS2 partition mounted at `/data`, save the tested public key there with the following commands. First check that you are not replacing someone else's key.
+
+   ```sh
+   mount
+   cp /root/.ssh/authorized_keys /data/fw7-owner.pub
+   chmod 600 /data/fw7-owner.pub
+   sync
+   ```
+
+4. If there is no persistent partition yet, plan to use UART again after flashing. See [Persistent storage](#persistent-storage) before initializing it. On upgrades, provision `/data/fw7-owner.pub` on the existing trusted mount **before** flashing, or keep UART available. Old built-in login keys disappear on upgrade. A reboot loads the persistent key. Replacing the file alone does not revoke a key already active in RAM.
 
 ## Hardware
 
@@ -74,7 +113,7 @@ sha256sum release-fw7/flash/fw-app.bin
 cat release-fw7/flash/fw-app.json
 ```
 
-Check the key fingerprint against your workstation. The build requires one comment-free public key. Anyone holding the matching private key has root access to **every device running that image**. Keep the resulting image private. There is no shared prebuilt image.
+Check the key fingerprint against your workstation. The build requires one comment-free public key. Anyone holding the matching private key has root access to **every device running that image**. Keep the resulting image private. For the public build, omit the key file entirely and run `KEYLESS=1 sh scripts/noabsr-build.sh` instead. Use `--text 'Linux FW7 rc1'` when packaging RC1.
 
 For a second build use a fresh checkout and a new work directory, e.g. `NOABSR_WORK="$HOME/rtl8676-build-2" sh scripts/noabsr-build.sh`. Inspect `release-fw7/logs/` if a step fails. Wait for `NOABSR_BUILD_COMPLETE` before packaging.
 
@@ -90,7 +129,7 @@ For a second build use a fresh checkout and a new work directory, e.g. `NOABSR_W
 
 The stock firmware has no `fw-update`. First boot the new kernel in RAM. The procedure below is specific to the reference bootloader. Never upload `fw-app.bin` through the stock admin interface or use the monitor's built-in flash transfer commands. Some monitor commands erase flash automatically.
 
-1. Copy the matched kernel pair from Linux to `release-fw7/binaries/` in a Windows checkout of the same revision. Use a short ASCII path without quotes or percent signs. Install Python 3.12, Capstone 5.0.7 and LLVM with the MIPS backend, LLD, llvm-nm and llvm-objcopy. In PowerShell, point `LLVM_BIN` at the directory containing the executables.
+1. **Prebuilt kit** — Extract the verified ZIP as described under [Download](#download), then skip to step 3. **Building your own receiver** — Copy the matched kernel pair from Linux to `release-fw7/binaries/` in a Windows checkout of the same revision. Use a short ASCII path without quotes or percent signs. Install Python 3.12, Capstone 5.0.7 and LLVM with the MIPS backend, LLD, llvm-nm and llvm-objcopy. In PowerShell, point `LLVM_BIN` at the directory containing the executables.
 
    ```powershell
    py -3.12 -m venv .venv
@@ -101,22 +140,22 @@ The stock firmware has no `fw-update`. First boot the new kernel in RAM. The pro
 
 2. Check that the generator succeeds. It builds a receiver tied to this kernel's size and CRC32. Regenerate after every rebuild or path change. Inspect the generated macro and paths before use.
 3. Disconnect Ethernet. Verify the UART pinout and logic level for your board. Use a compatible USB–TTL adapter with common ground and crossed TX/RX. Leave the adapter power pin disconnected. In Tera Term use the serial settings above, transmit newline **CR**, local echo off. Press Esc at power-on and confirm the exact loader and prompt.
-4. Choose **Control → Macro** and open the generated `tools/ramboot/ramboot.ttl`. Leave the terminal untouched during transfer. The macro starts the RAM receiver and sends the raw kernel via XMODEM. It never invokes a flash writer. Linux startup can mount existing storage and run persistent scripts. Use only a trusted board and data partition.
+4. Choose **Control → Macro** and open `C:\FW7\ramboot.ttl` for the kit or the generated `tools/ramboot/ramboot.ttl` for your build. Leave the terminal untouched during transfer. The macro starts the RAM receiver and sends the raw kernel via XMODEM. It never invokes a flash writer. Linux startup can mount existing storage and run persistent scripts. Use only a trusted board and data partition.
 5. Check the serial boot log, `uname -a`, `cat /proc/mtd`, `free` and `mount`. Confirm the driver reports the expected chip. Test a second RAM boot before installing. If any check fails, stop here.
-6. Connect only to an isolated DHCP LAN. Check `ifconfig eth0` and `cat /tmp/net-up.log`. Verify SSH access and the host key over a trusted channel. Continue with **Update** while running from RAM.
+6. Connect only to an isolated DHCP LAN. Check `ifconfig eth0` and `cat /tmp/net-up.log`. For RC1, follow [SSH setup](#set-up-ssh-without-a-rebuild). Verify SSH access and the host key over a trusted channel. Continue with **Update** while running from RAM.
 
 ## Update
 
 Use this procedure from the RAM session above or a compatible installed FW7 system. Back up persistent data separately. The updater erases the entire firmware partition. There is no second boot slot.
 
-On the workstation, compare the SHA-256 and size with your locally generated JSON. Set `ROUTER` to the verified DHCP hostname or address. Use your existing login key for transfer. Dropbear expects legacy SCP.
+On the workstation, compare the SHA-256 and size with [Download](#download) or your locally generated JSON. For RC1, place the verified file at `release-fw7/flash/fw-app.bin` or adjust the SCP path. Set `ROUTER` to the verified DHCP hostname or address. Use your existing login key for transfer. Dropbear expects legacy SCP.
 
 ```sh
 scp -O release-fw7/flash/fw-app.bin "root@${ROUTER}:/tmp/fw-app.bin"
 ssh "root@${ROUTER}"
 ```
 
-On the device, review the partition names and sizes again. Replace `IMAGE_MD5` below with the 32 hexadecimal characters from `image_md5` in your own JSON. MD5 here checks transfer and read-back integrity only. It cannot authenticate an image.
+On the device, review the partition names and sizes again. Replace `IMAGE_MD5` below with the 32 hexadecimal characters from `image_md5` in your own JSON or the RC1 MD5 above. MD5 here checks transfer and read-back integrity only. It cannot authenticate an image.
 
 ```sh
 cat /proc/mtd

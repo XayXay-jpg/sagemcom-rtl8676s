@@ -1,5 +1,6 @@
 """Deterministic newc initramfs, including device nodes without host root."""
 import argparse
+import os
 from pathlib import Path
 import posixpath
 import stat
@@ -61,6 +62,8 @@ def build(busybox, hello, overlay, links=None, extra=(), extra_links=()):
                                 ('passwd', 'etc/passwd', 0o644), ('group', 'etc/group', 0o644),
                                 ('shells', 'etc/shells', 0o644),
                                 ('authorized_keys', 'root/.ssh/authorized_keys', 0o600)]:
+            if src == 'authorized_keys' and os.environ.get('KEYLESS') == '1':
+                continue
             if (overlay/src).exists():
                 entries.append((dest, stat.S_IFREG | perm, (overlay/src).read_bytes(), 0, 0))
     for dest, src in extra:

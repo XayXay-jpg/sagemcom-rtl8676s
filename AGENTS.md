@@ -1,6 +1,8 @@
 # Firmware development
 
-Only use offline host tests by default. Never write hardware without specific authorization. Keep both protected partitions locked. Never publish keys, logs, build outputs or device data. No special agent dependency is required. SpannerCG Safe may index public sources locally with the repository exclusions.
+Only use offline host tests by default. Never write hardware without specific authorization. Keep both protected partitions locked. Never publish keys, logs, personal builds or device data. Publish only explicitly requested, inspected keyless artifacts as release assets. No special agent dependency is required. SpannerCG Safe may index public sources locally with the repository exclusions.
+
+For binary releases use a clean checkout, omit authorized_keys, set `KEYLESS=1` for the build and inspect the resulting initramfs. Run `sh tests/test-owner.sh release-fw7/binaries/busybox.elf` with qemu-user and OpenSSH installed.
 
 Use the Ubuntu x86-64 environment and exact prerequisites in [README](README.md). Entry points from the repository root:
 

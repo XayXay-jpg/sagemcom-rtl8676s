@@ -19,7 +19,13 @@ dest="$project/${NOABSR_DEST:-release-fw7}"
 dropbear_v=2022.83
 dropbear_sha=bc5a121ffbc94b5171ad5ebe01be42746d50aa797c9549a4639894a16749443b
 key="$project/linux/rootfs/authorized_keys"
-if ! awk 'NF != 2 || $1 != "ssh-ed25519" {exit 1} END {if (NR != 1) exit 1}' "$key" || ! ssh-keygen -lf "$key" >/dev/null; then
+export KEYLESS=${KEYLESS:-0}
+if [ "$KEYLESS" = 1 ]; then
+    if [ -e "$key" ] || [ -L "$key" ]; then
+        echo "Use a clean checkout without authorized_keys for KEYLESS=1" >&2
+        exit 1
+    fi
+elif ! awk 'NF != 2 || $1 != "ssh-ed25519" {exit 1} END {if (NR != 1) exit 1}' "$key" || ! ssh-keygen -lf "$key" >/dev/null; then
     echo "Provide one comment-free Ed25519 public key (see README)" >&2
     exit 1
 fi
